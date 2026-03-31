@@ -10,13 +10,13 @@ class PortfolioListView(ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         for portfolio in context['portfolios']:
-            # Calculate total budget and hours for each portfolio
+            # Template expects total_debits, total_credits, and balance
             costs = FeatureCost.objects.filter(feature__portfolio=portfolio).aggregate(
-                total_budget=Sum('budget_amount'),
-                total_hours=Sum('hours_amount')
+                total_debits=Sum('budget_amount')
             )
-            portfolio.total_budget = costs['total_budget'] or 0
-            portfolio.total_hours = costs['total_hours'] or 0
+            portfolio.total_debits = costs['total_debits'] or 0
+            portfolio.total_credits = 0  # No Credit model
+            portfolio.balance = 0 - portfolio.total_debits
         return context
 
 
@@ -30,23 +30,25 @@ class PortfolioDetailView(DetailView):
         portfolio = self.get_object()
         
         # Get features with their budget and hour totals
+        # Template expects feature.debits.all, feature.credits.all, feature.total_debits, feature.total_credits, feature.balance
         features = Feature.objects.filter(portfolio=portfolio)
         for feature in features:
             costs = feature.featurecost_set.aggregate(
-                total_budget=Sum('budget_amount'),
-                total_hours=Sum('hours_amount')
+                total_debits=Sum('budget_amount')
             )
-            feature.total_budget = costs['total_budget'] or 0
-            feature.total_hours = costs['total_hours'] or 0
+            feature.total_debits = costs['total_debits'] or 0
+            feature.total_credits = 0
+            feature.balance = 0 - feature.total_debits
+            feature.debits = feature.featurecost_set.all()
             
         context['features'] = features
         
         # Total for the whole portfolio
         portfolio_costs = FeatureCost.objects.filter(feature__portfolio=portfolio).aggregate(
-            total_budget=Sum('budget_amount'),
-            total_hours=Sum('hours_amount')
+            total_debits=Sum('budget_amount')
         )
-        context['portfolio_total_budget'] = portfolio_costs['total_budget'] or 0
-        context['portfolio_total_hours'] = portfolio_costs['total_hours'] or 0
+        context['total_debits'] = portfolio_costs['total_debits'] or 0
+        context['total_credits'] = 0
+        context['total_balance'] = 0 - (portfolio_costs['total_debits'] or 0)
         
         return context
