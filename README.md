@@ -50,9 +50,3 @@ Tabellen:
 * Portfolio
 * Features
 * Feature kosten
-
-
-features: 
-
-	admin action: contract signed
-    totale totalen per feature
